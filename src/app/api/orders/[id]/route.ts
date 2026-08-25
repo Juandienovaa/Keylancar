@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server';
 
 export async function PUT(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const body = await request.json();
-    const orderId = params.id;
+    const { id: orderId } = await params;
 
     // Validate payload
     if (!body || !body.status) {
