@@ -142,7 +142,7 @@ export default function Navbar() {
                 initial="initial"
                 animate="animate"
                 exit="exit"
-                className="flex flex-row overflow-x-auto hide-scrollbar whitespace-nowrap gap-6 md:gap-10 items-center w-full px-6 md:flex-col md:overflow-visible md:w-auto md:px-0 md:whitespace-normal"
+                className="flex flex-col gap-6 md:gap-10 items-center md:items-start w-full px-8 md:w-auto md:px-0"
               >
                 {navLinks.map((link, i) => (
                   <motion.div key={i} variants={linkVariants} className="overflow-hidden group">
