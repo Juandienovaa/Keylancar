@@ -28,45 +28,63 @@ export default function CheckoutPage() {
   if (items.length === 0) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-background text-foreground">
-        <h1 className="text-4xl font-serif mb-4">Your Cart is Empty</h1>
+        <h1 className="text-4xl font-serif mb-4">Keranjang Anda Kosong</h1>
         <Link href="/#products" className="text-accent hover:text-accent-dark flex items-center gap-2 font-sans font-medium transition-colors">
-          <ArrowLeft size={16} /> Return to Shop
+          <ArrowLeft size={16} /> Kembali ke Toko
         </Link>
       </div>
     );
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const orderId = `INV-${Math.floor(10000 + Math.random() * 90000)}`;
     
-    sessionStorage.setItem(`order_${orderId}`, JSON.stringify({
-      customer: formData,
-      items: items,
-      total: getTotalPrice(),
-      date: new Date().toISOString()
-    }));
+    try {
+      const response = await fetch('/api/checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          customer_name: formData.name,
+          wa_number: formData.wa,
+          total_amount: getTotalPrice(),
+          items: items
+        }),
+      });
 
-    let waMessage = `Halo Admin KayLancar, saya ingin memesan:%0A%0A`;
-    items.forEach(item => {
-      waMessage += `${item.quantity}x ${item.name} - Rp ${item.price.toLocaleString('id-ID')}%0A`;
-    });
-    waMessage += `%0ATotal: Rp ${getTotalPrice().toLocaleString('id-ID')}%0A`;
-    waMessage += `%0ANama: ${formData.name}%0A`;
-    waMessage += `Alamat: ${formData.address}%0A`;
-    if (formData.notes) waMessage += `Catatan: ${formData.notes}%0A`;
-    
-    const invoiceLink = `${window.location.origin}/invoice/${orderId}`;
-    waMessage += `%0ALink Struk: ${invoiceLink}`;
+      const data = await response.json();
 
-    const adminWA = "628123456789"; 
+      if (!response.ok) {
+        throw new Error(data.error || 'Checkout failed');
+      }
 
-    // Open WA in new tab first to avoid popup blockers potentially caused by navigation
-    window.open(`https://wa.me/${adminWA}?text=${waMessage}`, '_blank');
-    
-    // Clear Cart and Redirect
-    clearCart();
-    router.push(`/invoice/${orderId}`);
+      const orderId = data.orderId;
+
+      let waMessage = `Halo Admin KayLancar, saya ingin memesan:%0A%0A`;
+      items.forEach(item => {
+        waMessage += `${item.quantity}x ${item.name} - Rp ${item.price.toLocaleString('id-ID')}%0A`;
+      });
+      waMessage += `%0ATotal: Rp ${getTotalPrice().toLocaleString('id-ID')}%0A`;
+      waMessage += `%0ANama: ${formData.name}%0A`;
+      waMessage += `Alamat: ${formData.address}%0A`;
+      if (formData.notes) waMessage += `Catatan: ${formData.notes}%0A`;
+      
+      const invoiceLink = `${window.location.origin}/invoice/${orderId}`;
+      waMessage += `%0ALink Struk: ${invoiceLink}`;
+
+      const adminWA = "628123456789"; 
+
+      // Open WA in new tab first to avoid popup blockers potentially caused by navigation
+      window.open(`https://wa.me/${adminWA}?text=${waMessage}`, '_blank');
+      
+      // Clear Cart and Redirect
+      clearCart();
+      router.push(`/invoice/${orderId}`);
+    } catch (error) {
+      console.error("Checkout Error:", error);
+      alert("Terjadi kesalahan saat memproses pesanan. Silakan coba lagi.");
+    }
   };
 
   return (
@@ -76,57 +94,63 @@ export default function CheckoutPage() {
         {/* Left Column: Form */}
         <div className="flex-1">
           <Link href="/#products" className="text-foreground/60 hover:text-accent inline-flex items-center gap-2 mb-8 transition-colors">
-            <ArrowLeft size={16} /> Back to Products
+            <ArrowLeft size={16} /> Kembali ke Produk
           </Link>
           
-          <h1 className="text-4xl font-serif font-bold mb-8">Checkout details</h1>
+          <h1 className="text-4xl font-serif font-bold mb-8">Detail Checkout</h1>
           
           <form id="checkout-form" onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 gap-6">
               <div>
-                <label className="block text-sm font-medium mb-2">Full Name</label>
+                <label className="block text-sm font-medium mb-2">Nama Lengkap</label>
                 <input 
                   required 
                   type="text" 
                   value={formData.name}
                   onChange={e => setFormData({...formData, name: e.target.value})}
                   className="w-full p-4 bg-white border border-foreground/10 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all"
-                  placeholder="John Doe"
+                  placeholder="Nama Anda"
                 />
               </div>
               
               <div>
-                <label className="block text-sm font-medium mb-2">WhatsApp Number</label>
+                <label className="block text-sm font-medium mb-2">Nomor WhatsApp</label>
                 <input 
                   required 
                   type="tel" 
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   value={formData.wa}
-                  onChange={e => setFormData({...formData, wa: e.target.value})}
+                  onChange={e => {
+                    // Hanya izinkan angka
+                    const onlyNums = e.target.value.replace(/[^0-9]/g, '');
+                    setFormData({...formData, wa: onlyNums});
+                  }}
                   className="w-full p-4 bg-white border border-foreground/10 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all"
-                  placeholder="+62 812..."
+                  placeholder="08123456789"
                 />
               </div>
               
               <div>
-                <label className="block text-sm font-medium mb-2">Delivery Address</label>
+                <label className="block text-sm font-medium mb-2">Alamat Pengiriman</label>
                 <textarea 
                   required 
                   rows={3}
                   value={formData.address}
                   onChange={e => setFormData({...formData, address: e.target.value})}
                   className="w-full p-4 bg-white border border-foreground/10 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all resize-none"
-                  placeholder="Street name, Building, City"
+                  placeholder="Nama Jalan, Gedung, Kota"
                 />
               </div>
               
               <div>
-                <label className="block text-sm font-medium mb-2">Order Notes (Optional)</label>
+                <label className="block text-sm font-medium mb-2">Catatan Pesanan (Opsional)</label>
                 <textarea 
                   rows={2}
                   value={formData.notes}
                   onChange={e => setFormData({...formData, notes: e.target.value})}
                   className="w-full p-4 bg-white border border-foreground/10 rounded-xl focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all resize-none"
-                  placeholder="Any special requests..."
+                  placeholder="Permintaan khusus..."
                 />
               </div>
             </div>
@@ -136,7 +160,7 @@ export default function CheckoutPage() {
         {/* Right Column: Order Summary */}
         <div className="w-full lg:w-[450px]">
           <div className="bg-white p-8 rounded-3xl shadow-sm border border-foreground/5 sticky top-8">
-            <h2 className="text-2xl font-serif font-bold mb-6">Order Summary</h2>
+            <h2 className="text-2xl font-serif font-bold mb-6">Ringkasan Pesanan</h2>
             
             <div className="space-y-4 mb-6 max-h-[40vh] overflow-y-auto pr-2">
               {items.map(item => (
@@ -146,7 +170,7 @@ export default function CheckoutPage() {
                   </div>
                   <div className="flex-1">
                     <h4 className="font-bold text-sm">{item.name}</h4>
-                    <p className="text-foreground/60 text-sm">Qty: {item.quantity}</p>
+                    <p className="text-foreground/60 text-sm">Jml: {item.quantity}</p>
                   </div>
                   <div className="font-medium text-sm">
                     {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR" }).format(item.price * item.quantity)}
@@ -161,8 +185,8 @@ export default function CheckoutPage() {
                 <span>{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR" }).format(getTotalPrice())}</span>
               </div>
               <div className="flex justify-between text-foreground/60">
-                <span>Shipping</span>
-                <span>Calculated via WA</span>
+                <span>Pengiriman</span>
+                <span>Dihitung via WA</span>
               </div>
               <div className="flex justify-between font-serif font-bold text-2xl pt-2">
                 <span>Total</span>
